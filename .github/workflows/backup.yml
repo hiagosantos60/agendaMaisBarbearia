@@ -1,0 +1,54 @@
+# Backup diario gratuito do banco (GitHub Actions).
+# Requisitos: repositorio PRIVADO e secret BACKUP_DATABASE_URL
+# (Supabase Session pooler, porta 5432, prefixo postgresql://).
+# O dump contem nome e WhatsApp de clientes: o workflow se recusa a salvar em repositorio publico.
+name: Backup diario do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em Brasilia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+    steps:
+      - name: Verificar pre-requisitos (secret e repositorio privado)
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ]; then
+            echo "::notice::Secret BACKUP_DATABASE_URL nao configurado; backup ignorado."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private)" != "true" ]; then
+            echo "::warning::Repositorio publico: backup NAO executado (contem dados de clientes). Torne o repositorio privado ou use scripts/backup_db.sh localmente."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: pg_dump (schema public)
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          docker run --rm -e PGURL="$BACKUP_DATABASE_URL" postgres:17-alpine \
+            sh -c 'pg_dump --no-owner --no-privileges --schema=public "$PGURL"' \
+            | gzip > "backup/agenda-$(date +%F).sql.gz"
+          ls -lh backup
+
+      - name: Guardar como artifact (14 dias)
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agenda-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 14
