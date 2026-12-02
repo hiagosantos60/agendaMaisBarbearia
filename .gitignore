@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Environment & secrets
+.env
+.env.local
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+
+# Deploy (segredos de producao e backups locais)
+deploy/env.prod.yaml
+frontend/.firebaserc
+frontend/.firebase/
+backups/
+
+# Configuracao local do Claude Code
+.claude/settings.local.json

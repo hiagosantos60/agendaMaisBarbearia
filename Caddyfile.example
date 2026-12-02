@@ -1,0 +1,6 @@
+# Exemplo de Caddyfile para HTTPS automatico gratuito (Let's Encrypt) em VPS
+# Troque seu-dominio.com.br pelo dominio real apontado para o IP da VPS.
+seu-dominio.com.br {
+    encode gzip zstd
+    reverse_proxy app:8000
+}
